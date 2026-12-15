@@ -358,32 +358,55 @@ $("nextRoundBtn").onclick=async()=>{
  if(matches.some(m=>m.round===round+1))
   return msg("Babak berikutnya sudah dibuat.");
 
- const winners=current.map(m=>({
-  id:m.winnerId,
-  name:m.winnerId===m.player1Id?m.player1:m.player2
- }));
+ const byeWinners=[];
+ const normalWinners=[];
 
- if(winners.length===0)
-  return msg("Tidak ditemukan pemenang.");
+ current.forEach(m=>{
+  const w={
+   id:m.winnerId,
+   name:m.winnerId===m.player1Id?m.player1:m.player2
+  };
 
- if(winners.length===1){
+  if(m.isBye) byeWinners.push(w);
+  else normalWinners.push(w);
+ });
+
+ const total=byeWinners.length+normalWinners.length;
+
+ if(total===1){
+  const champion=byeWinners[0]||normalWinners[0];
   await updateDoc(doc(db,"events",selectedEvent),{
    status:"finished",
-   championId:winners[0].id,
-   championName:winners[0].name
+   championId:champion.id,
+   championName:champion.name
   });
-  msg("🏆 Juara event: "+winners[0].name);
+  msg("🏆 Juara event: "+champion.name);
   return;
  }
 
  try{
-  const p=shuffle(winners);
-  const matchCount=Math.floor(p.length/2);
-  const hasBye=p.length%2===1;
+  const byes=shuffle(byeWinners);
+  const normal=shuffle(normalWinners);
+  const pairings=[];
 
-  for(let i=0;i<matchCount;i++){
-   const a=p[i*2];
-   const b=p[i*2+1];
+  const paired=Math.min(byes.length,normal.length);
+
+  for(let i=0;i<paired;i++){
+   pairings.push([normal[i],byes[i]]);
+  }
+
+  const remaining=[
+   ...normal.slice(paired),
+   ...byes.slice(paired)
+  ];
+
+  for(let i=0;i<remaining.length;i+=2){
+   pairings.push([remaining[i],remaining[i+1]]);
+  }
+
+  for(let i=0;i<pairings.length;i++){
+   const a=pairings[i][0];
+   const b=pairings[i][1];
    const flip=Math.random()<0.5;
 
    await addDoc(collection(db,"events",selectedEvent,"matches"),{
@@ -400,37 +423,12 @@ $("nextRoundBtn").onclick=async()=>{
    });
   }
 
-  if(hasBye){
-   const pBye=p[p.length-1];
-
-   await addDoc(collection(db,"events",selectedEvent,"matches"),{
-    round:round+1,
-    matchNo:matchCount+1,
-    player1Id:pBye.id,
-    player1:pBye.name,
-    player2Id:null,
-    player2:"BYE",
-    leftId:pBye.id,
-    leftName:pBye.name,
-    rightId:null,
-    rightName:"BYE",
-    leftWins:2,
-    rightWins:0,
-    winnerId:pBye.id,
-    status:"complete",
-    isBye:true
-   });
-  }
-
-  msg(hasBye?
-   "Babak berikutnya dibuat. Satu peserta mendapat BYE.":
-   "Babak berikutnya berhasil dibuat."
-  );
-
+  msg("Babak berikutnya berhasil dibuat. BYE dipisahkan dari BYE lainnya jika memungkinkan.");
  }catch(e){
   msg("Gagal membuat babak: "+e.message);
  }
 };
+
 
 </script>
 </body>
