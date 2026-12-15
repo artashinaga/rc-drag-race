@@ -2,43 +2,349 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>RC Drag Race Manager</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC Drag Race Manager</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10151e;color:#f4f6fa;font-family:Arial,sans-serif}
+header{background:#192333;padding:20px}
+header h1{margin:0;color:#ffad32;font-size:23px}
+header p{margin:7px 0 0;color:#aebbd0}
+main{max-width:850px;margin:auto;padding:16px}
+.card{background:#1b2738;padding:17px;border-radius:13px;margin-bottom:15px}
+h2{font-size:18px;margin:0 0 14px}
+input,select{width:100%;padding:12px;margin:6px 0 12px;border:1px solid #46546a;border-radius:8px;background:#101a29;color:white}
+button{padding:11px 15px;border:0;border-radius:8px;background:#ed9b29;color:#171717;font-weight:bold;cursor:pointer;margin:4px}
+button.secondary{background:#35445a;color:white}
+button:disabled{opacity:.4}
+.small{color:#aebbd0;font-size:13px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1}
+.item{padding:12px;border-bottom:1px solid #344258}
+.pill{background:#34465e;border-radius:20px;padding:5px 9px;font-size:12px}
+.match{background:#253448;padding:13px;border-radius:10px;margin:10px 0}
+.winner{color:#70e5a0;font-weight:bold}
+#message{color:#ffca74;margin:8px 0}
+.hidden{display:none}
+</style>
 </head>
 <body>
+<header>
+<h1>🏁 RC DRAG RACE</h1>
+<p>Event & Tournament Manager V1</p>
+</header>
 
-  <h1>RC DRAG RACE MANAGER</h1>
-  <p>Firebase Connection Test</p>
-  <p id="status">Menghubungkan ke Firebase...</p>
+<main>
+<div class="card">
+<h2>Event Pertandingan</h2>
+<select id="eventSelect">
+<option value="">Memuat event...</option>
+</select>
+<div id="eventInfo" class="small">Pilih event untuk melihat pertandingan.</div>
+</div>
 
-  <script type="module">
-    import { initializeApp }
-      from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+<div class="card" id="loginCard">
+<h2>Admin Login</h2>
+<input id="email" type="email" placeholder="Email admin">
+<input id="password" type="password" placeholder="Password admin">
+<button id="loginBtn">Login Admin</button>
+<button class="secondary" id="logoutBtn" hidden>Logout</button>
+<div id="loginStatus" class="small"></div>
+</div>
 
-    import { getAuth }
-      from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+<div class="card hidden" id="adminPanel">
+<h2>Panel Admin</h2>
+<div class="small" id="adminStatus">Admin aktif</div>
+<hr>
+<h2>Buat Event Baru</h2>
+<input id="eventName" placeholder="Nama event">
+<button id="createEventBtn">Buat Event</button>
+<hr>
+<h2>Tambah Peserta</h2>
+<input id="participantName" placeholder="Nama peserta / pembalap">
+<button id="addParticipantBtn">Tambah Peserta</button>
+<p class="small" id="participantCount">0 peserta</p>
+<button id="drawBtn">🎲 Acak Pertandingan Pertama</button>
+<hr>
+<h2>Kelola Pertandingan</h2>
+<button class="secondary" id="nextRoundBtn">Buat Babak Berikutnya</button>
+<div class="small">Tombol ini aktif setelah semua pertandingan pada babak berjalan selesai.</div>
+</div>
 
-    import { getFirestore }
-      from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+<div class="card">
+<h2>Daftar Peserta</h2>
+<div id="participants">Pilih event.</div>
+</div>
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyCh6sE3Roi306LQH1ywy6UzQGfhbFUnOYE",
-      authDomain: "rc-drag-race.firebaseapp.com",
-      projectId: "rc-drag-race",
-      storageBucket: "rc-drag-race.firebasestorage.app",
-      messagingSenderId: "690360744446",
-      appId: "1:690360744446:web:11335f026469692c9668af",
-      measurementId: "G-R6WJ91L61G"
-    };
+<div class="card">
+<h2>Bagan & Hasil Pertandingan</h2>
+<div id="matches">Pilih event.</div>
+</div>
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const db = getFirestore(app);
+<div id="message"></div>
+<p class="small">RC Drag Race Manager V1 · Powered by Firebase</p>
+</main>
 
-    document.getElementById("status").textContent =
-      "Firebase berhasil diinisialisasi!";
-  </script>
+<script type="module">
+import {initializeApp}
+from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
 
+import {
+ getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+import {
+ getFirestore,collection,doc,addDoc,setDoc,
+ onSnapshot,getDocs,updateDoc
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+const firebaseConfig={
+ apiKey:"AIzaSyCh6sE3Roi306LQH1ywy6UzQGfhbFUnOYE",
+ authDomain:"rc-drag-race.firebaseapp.com",
+ projectId:"rc-drag-race",
+ storageBucket:"rc-drag-race.firebasestorage.app",
+ messagingSenderId:"690360744446",
+ appId:"1:690360744446:web:11335f026469692c9668af",
+ measurementId:"G-R6WJ91L61G"
+};
+
+const ADMIN_UID="wv0qo73XCuOp5vW3VJ2J7eVeW9Q2";
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+
+let user=null;
+let admin=false;
+let selectedEvent="";
+let participants=[];
+let matches=[];
+let stopParticipants=null;
+let stopMatches=null;
+let events=[];
+
+const $=id=>document.getElementById(id);
+const msg=t=>{$("message").textContent=t};
+
+function showAdmin(){
+ $("adminPanel").classList.toggle("hidden",!admin);
+ $("logoutBtn").hidden=!user;
+ $("loginBtn").hidden=!!user;
+ $("loginStatus").textContent=user?
+ (admin?"Admin berhasil masuk.":"Akun ini bukan admin."):"";
+}
+
+onAuthStateChanged(auth,u=>{
+ user=u;
+ admin=!!u&&u.uid===ADMIN_UID;
+ showAdmin();
+});
+
+$("loginBtn").onclick=async()=>{
+ try{
+  await signInWithEmailAndPassword(auth,$("email").value,$("password").value);
+ }catch(e){$("loginStatus").textContent="Login gagal: "+e.message}
+};
+
+$("logoutBtn").onclick=()=>signOut(auth);
+
+onSnapshot(collection(db,"events"),snap=>{
+ events=snap.docs.map(d=>({id:d.id,...d.data()}));
+ const sel=$("eventSelect");
+ const old=selectedEvent;
+ sel.innerHTML='<option value="">Pilih event</option>';
+ events.forEach(e=>{
+  const o=document.createElement("option");
+  o.value=e.id;o.textContent=e.name||"Event";
+  sel.appendChild(o);
+ });
+ if(events.some(e=>e.id===old))sel.value=old;
+ else if(events.length){sel.value=events[0].id;selectedEvent=events[0].id;loadEvent()}
+ else {selectedEvent="";clearEvent()}
+});
+
+$("eventSelect").onchange=()=>{
+ selectedEvent=$("eventSelect").value;
+ loadEvent();
+};
+
+function clearEvent(){
+ participants=[];matches=[];
+ $("participants").textContent="Belum ada event.";
+ $("matches").textContent="Belum ada event.";
+ $("eventInfo").textContent="Buat atau pilih event.";
+ $("participantCount").textContent="0 peserta";
+}
+
+function loadEvent(){
+ if(stopParticipants)stopParticipants();
+ if(stopMatches)stopMatches();
+ if(!selectedEvent){clearEvent();return}
+
+ const base=`events/${selectedEvent}`;
+ stopParticipants=onSnapshot(collection(db,base,"participants"),s=>{
+  participants=s.docs.map(d=>({id:d.id,...d.data()}));
+  renderParticipants();
+ });
+ stopMatches=onSnapshot(collection(db,base,"matches"),s=>{
+  matches=s.docs.map(d=>({id:d.id,...d.data()}));
+  renderMatches();
+ });
+ const ev=events.find(e=>e.id===selectedEvent);
+ $("eventInfo").textContent=ev?.name||"Event";
+}
+
+function renderParticipants(){
+ $("participantCount").textContent=participants.length+" peserta";
+ $("participants").innerHTML=participants.length?
+ participants.map((p,i)=>`<div class="item">${i+1}. ${escapeHTML(p.name)}</div>`).join(""):
+ "Belum ada peserta.";
+}
+
+function escapeHTML(s){
+ return String(s??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ })[c]);
+}
+
+$("createEventBtn").onclick=async()=>{
+ if(!admin)return msg("Login admin diperlukan.");
+ const name=$("eventName").value.trim();
+ if(!name)return msg("Isi nama event.");
+ try{
+  const r=await addDoc(collection(db,"events"),{
+   name,createdAt:Date.now(),status:"registration"
+  });
+  $("eventName").value="";
+  selectedEvent=r.id;
+  msg("Event berhasil dibuat.");
+ }catch(e){msg("Gagal membuat event: "+e.message)}
+};
+
+$("addParticipantBtn").onclick=async()=>{
+ if(!admin||!selectedEvent)return msg("Login admin dan pilih event.");
+ const name=$("participantName").value.trim();
+ if(!name)return msg("Isi nama peserta.");
+ if(participants.length>=64)return msg("Maksimal 64 peserta.");
+ try{
+  await addDoc(collection(db,"events",selectedEvent,"participants"),{
+   name,createdAt:Date.now()
+  });
+  $("participantName").value="";
+  msg("Peserta berhasil ditambahkan.");
+ }catch(e){msg("Gagal: "+e.message)}
+};
+
+function shuffle(a){
+ a=[...a];
+ for(let i=a.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [a[i],a[j]]=[a[j],a[i]];
+ }
+ return a;
+}
+
+$("drawBtn").onclick=async()=>{
+ if(!admin||!selectedEvent)return msg("Login admin dan pilih event.");
+ if(participants.length<2||participants.length>64||participants.length%2!==0)
+  return msg("Jumlah peserta harus genap, minimal 2 dan maksimal 64.");
+ if(matches.length)return msg("Pertandingan sudah dibuat untuk event ini.");
+ try{
+  const p=shuffle(participants);
+  for(let i=0;i<p.length;i+=2){
+   const leftFirst=Math.random()<0.5;
+   const a=p[i],b=p[i+1];
+   await addDoc(collection(db,"events",selectedEvent,"matches"),{
+    round:1,matchNo:i/2+1,
+    player1Id:a.id,player1:a.name,
+    player2Id:b.id,player2:b.name,
+    leftId:leftFirst?a.id:b.id,
+    leftName:leftFirst?a.name:b.name,
+    rightId:leftFirst?b.id:a.id,
+    rightName:leftFirst?b.name:a.name,
+    leftWins:0,rightWins:0,winnerId:null,status:"ongoing"
+   });
+  }
+  await updateDoc(doc(db,"events",selectedEvent),{status:"running"});
+  msg("Pengundian pertandingan berhasil.");
+ }catch(e){msg("Gagal membuat pertandingan: "+e.message)}
+};
+
+function renderMatches(){
+ if(!matches.length){$("matches").textContent="Pertandingan belum dibuat.";return}
+ const rounds=[...new Set(matches.map(m=>m.round))].sort((a,b)=>a-b);
+ $("matches").innerHTML=rounds.map(r=>{
+  const list=matches.filter(m=>m.round===r).sort((a,b)=>a.matchNo-b.matchNo);
+  return `<h3>Babak ${r}</h3>`+list.map(m=>{
+   const done=!!m.winnerId;
+   const winner=m.winnerId===m.player1Id?m.player1:m.player2;
+   return `<div class="match">
+    <b>Pertandingan ${m.matchNo}</b>
+    <div class="small">Jalur kiri: ${escapeHTML(m.leftName)} · Jalur kanan: ${escapeHTML(m.rightName)}</div>
+    <p>${escapeHTML(m.player1)} (${m.leftWins??0}) VS ${escapeHTML(m.player2)} (${m.rightWins??0})</p>
+    ${done?`<div class="winner">🏆 Pemenang: ${escapeHTML(winner)}</div>`:
+    admin?`<button onclick="window.recordRace('${m.id}','left')">Kiri Menang Race</button>
+    <button onclick="window.recordRace('${m.id}','right')">Kanan Menang Race</button>`:
+    '<span class="pill">Menunggu hasil juri</span>'}
+   </div>`;
+  }).join("");
+ }).join("");
+}
+
+window.recordRace=async(id,side)=>{
+ if(!admin)return msg("Hanya admin yang boleh mencatat hasil.");
+ try{
+  const m=matches.find(x=>x.id===id);
+  if(!m||m.winnerId)return;
+  const left=side==="left";
+  const lw=(m.leftWins||0)+(left?1:0);
+  const rw=(m.rightWins||0)+(left?0:1);
+  const winner=lw===2?m.leftId:rw===2?m.rightId:null;
+  await updateDoc(doc(db,"events",selectedEvent,"matches",id),{
+   leftWins:lw,rightWins:rw,winnerId:winner,
+   status:winner?"complete":"ongoing"
+  });
+  msg(winner?"Pertandingan selesai. Pemenang tercatat.":"Hasil race berhasil dicatat.");
+ }catch(e){msg("Gagal mencatat hasil: "+e.message)}
+};
+
+$("nextRoundBtn").onclick=async()=>{
+ if(!admin||!selectedEvent)return msg("Login admin dan pilih event.");
+ if(!matches.length)return msg("Belum ada pertandingan.");
+ const round=Math.max(...matches.map(m=>m.round));
+ const current=matches.filter(m=>m.round===round).sort((a,b)=>a.matchNo-b.matchNo);
+ if(current.some(m=>!m.winnerId))return msg("Selesaikan semua pertandingan babak ini dahulu.");
+ const winners=current.map(m=>({
+  id:m.winnerId,
+  name:m.winnerId===m.player1Id?m.player1:m.player2
+ }));
+ if(winners.length===1){
+  await updateDoc(doc(db,"events",selectedEvent),{
+   status:"finished",championId:winners[0].id,
+   championName:winners[0].name
+  });
+  msg("🏆 Juara event: "+winners[0].name);
+  return;
+ }
+ if(winners.length%2!==0)return msg("Jumlah pemenang tidak genap. Hubungi admin.");
+ if(matches.some(m=>m.round===round+1))return msg("Babak berikutnya sudah dibuat.");
+ try{
+  const p=shuffle(winners);
+  for(let i=0;i<p.length;i+=2){
+   const flip=Math.random()<0.5;
+   const a=p[i],b=p[i+1];
+   await addDoc(collection(db,"events",selectedEvent,"matches"),{
+    round:round+1,matchNo:i/2+1,
+    player1Id:a.id,player1:a.name,
+    player2Id:b.id,player2:b.name,
+    leftId:flip?a.id:b.id,leftName:flip?a.name:b.name,
+    rightId:flip?b.id:a.id,rightName:flip?b.name:a.name,
+    leftWins:0,rightWins:0,winnerId:null,status:"ongoing"
+   });
+  }
+  msg("Babak berikutnya berhasil dibuat.");
+ }catch(e){msg("Gagal membuat babak: "+e.message)}
+};
+</script>
 </body>
 </html>
