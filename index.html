@@ -1,0 +1,140 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RC Drag Race Manager</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #101827;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    .container {
+      max-width: 700px;
+      margin: auto;
+    }
+    h1 { color: #38bdf8; }
+    .card {
+      background: #1e293b;
+      padding: 18px;
+      border-radius: 12px;
+      margin: 15px 0;
+    }
+    input, button {
+      width: 100%;
+      padding: 13px;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    button {
+      background: #0284c7;
+      color: white;
+      font-weight: bold;
+    }
+    .participant {
+      padding: 12px;
+      background: #334155;
+      margin-top: 7px;
+      border-radius: 7px;
+    }
+    .note { color: #cbd5e1; font-size: 13px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>🏁 RC DRAG RACE</h1>
+  <p>Event Manager V1</p>
+
+  <div class="card">
+    <h3>Daftar Peserta</h3>
+    <input id="name" placeholder="Masukkan nama peserta">
+    <button onclick="addParticipant()">Tambah Peserta</button>
+    <p id="count">0 peserta</p>
+    <div id="participants"></div>
+  </div>
+
+  <div class="card">
+    <h3>Pengaturan Pertandingan</h3>
+    <p>Format: Head-to-Head</p>
+    <p>Race: Best of 3</p>
+    <p>Jalur: Random</p>
+    <button onclick="makeMatches()">Buat Pertandingan</button>
+  </div>
+
+  <div class="card">
+    <h3>Jadwal Pertandingan</h3>
+    <div id="matches">Belum ada pertandingan.</div>
+  </div>
+  <p class="note">RC Drag Race Manager V1</p>
+</div>
+
+<script>
+let participants = [];
+let matches = [];
+
+function addParticipant() {
+  const input = document.getElementById("name");
+  const name = input.value.trim();
+  if (!name) return alert("Masukkan nama peserta.");
+  if (participants.length >= 64) return alert("Maksimal 64 peserta.");
+  if (participants.some(p => p.toLowerCase() === name.toLowerCase()))
+    return alert("Nama sudah terdaftar.");
+
+  participants.push(name);
+  input.value = "";
+  renderParticipants();
+}
+
+function renderParticipants() {
+  document.getElementById("count").textContent =
+    participants.length + " peserta";
+  document.getElementById("participants").innerHTML =
+    participants.map((p, i) =>
+      `<div class="participant">${i + 1}. ${escapeHTML(p)}</div>`
+    ).join("");
+}
+
+function escapeHTML(value) {
+  return value.replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
+}
+
+function makeMatches() {
+  if (participants.length < 2)
+    return alert("Tambahkan minimal 2 peserta.");
+  if (participants.length % 2 !== 0)
+    return alert("Jumlah peserta harus genap.");
+
+  const shuffled = [...participants].sort(() => Math.random() - 0.5);
+  matches = [];
+
+  for (let i = 0; i < shuffled.length; i += 2) {
+    matches.push({
+      a: shuffled[i],
+      b: shuffled[i + 1],
+      lane: Math.random() < 0.5 ? "Kiri" : "Kanan"
+    });
+  }
+
+  document.getElementById("matches").innerHTML =
+    matches.map((m, i) =>
+      `<div class="participant">
+        <b>Match ${i + 1}</b><br>
+        ${escapeHTML(m.a)} vs ${escapeHTML(m.b)}<br>
+        <span>Jalur ${m.a}: ${m.lane} |
+        Jalur ${m.b}: ${m.lane === "Kiri" ? "Kanan" : "Kiri"}</span>
+      </div>`
+    ).join("");
+}
+</script>
+</body>
+</html>
