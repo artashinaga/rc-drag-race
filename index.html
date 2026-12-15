@@ -246,28 +246,62 @@ function shuffle(a){
 
 $("drawBtn").onclick=async()=>{
  if(!admin||!selectedEvent)return msg("Login admin dan pilih event.");
- if(participants.length<2||participants.length>64||participants.length%2!==0)
-  return msg("Jumlah peserta harus genap, minimal 2 dan maksimal 64.");
+ if(participants.length<2||participants.length>64)
+  return msg("Peserta minimal 2 dan maksimal 64.");
  if(matches.length)return msg("Pertandingan sudah dibuat untuk event ini.");
+
  try{
   const p=shuffle(participants);
-  for(let i=0;i<p.length;i+=2){
-   const leftFirst=Math.random()<0.5;
-   const a=p[i],b=p[i+1];
+  const total=p.length;
+  const nextPower=2**Math.ceil(Math.log2(total));
+  const byeCount=nextPower-total;
+  const matchCount=(total-byeCount)/2;
+  const shuffled=shuffle(p);
+  const byePlayers=shuffled.slice(0,byeCount);
+  const playing=shuffled.slice(byeCount);
+
+  for(let i=0;i<matchCount;i++){
+   const a=playing[i*2];
+   const b=playing[i*2+1];
+   const flip=Math.random()<0.5;
+
    await addDoc(collection(db,"events",selectedEvent,"matches"),{
-    round:1,matchNo:i/2+1,
+    round:1,
+    matchNo:i+1,
     player1Id:a.id,player1:a.name,
     player2Id:b.id,player2:b.name,
-    leftId:leftFirst?a.id:b.id,
-    leftName:leftFirst?a.name:b.name,
-    rightId:leftFirst?b.id:a.id,
-    rightName:leftFirst?b.name:a.name,
-    leftWins:0,rightWins:0,winnerId:null,status:"ongoing"
+    leftId:flip?a.id:b.id,
+    leftName:flip?a.name:b.name,
+    rightId:flip?b.id:a.id,
+    rightName:flip?b.name:a.name,
+    leftWins:0,rightWins:0,
+    winnerId:null,status:"ongoing"
    });
   }
-  await updateDoc(doc(db,"events",selectedEvent),{status:"running"});
-  msg("Pengundian pertandingan berhasil.");
- }catch(e){msg("Gagal membuat pertandingan: "+e.message)}
+
+  for(let i=0;i<byePlayers.length;i++){
+   const p=byePlayers[i];
+   await addDoc(collection(db,"events",selectedEvent,"matches"),{
+    round:1,
+    matchNo:matchCount+i+1,
+    player1Id:p.id,player1:p.name,
+    player2Id:null,player2:"BYE",
+    leftId:p.id,leftName:p.name,
+    rightId:null,rightName:"BYE",
+    leftWins:2,rightWins:0,
+    winnerId:p.id,status:"complete",
+    isBye:true
+   });
+  }
+
+  await updateDoc(doc(db,"events",selectedEvent),{
+   status:"running"
+  });
+
+  msg("Pengundian berhasil. "+byeCount+" peserta mendapat BYE.");
+ }catch(e){
+  msg("Gagal membuat pertandingan: "+e.message);
+ }
 };
 
 function renderMatches(){
@@ -308,43 +342,96 @@ window.recordRace=async(id,side)=>{
  }catch(e){msg("Gagal mencatat hasil: "+e.message)}
 };
 
+
 $("nextRoundBtn").onclick=async()=>{
  if(!admin||!selectedEvent)return msg("Login admin dan pilih event.");
  if(!matches.length)return msg("Belum ada pertandingan.");
+
  const round=Math.max(...matches.map(m=>m.round));
- const current=matches.filter(m=>m.round===round).sort((a,b)=>a.matchNo-b.matchNo);
- if(current.some(m=>!m.winnerId))return msg("Selesaikan semua pertandingan babak ini dahulu.");
+ const current=matches
+  .filter(m=>m.round===round)
+  .sort((a,b)=>a.matchNo-b.matchNo);
+
+ if(current.some(m=>!m.winnerId))
+  return msg("Selesaikan semua pertandingan babak ini dahulu.");
+
+ if(matches.some(m=>m.round===round+1))
+  return msg("Babak berikutnya sudah dibuat.");
+
  const winners=current.map(m=>({
   id:m.winnerId,
   name:m.winnerId===m.player1Id?m.player1:m.player2
  }));
+
+ if(winners.length===0)
+  return msg("Tidak ditemukan pemenang.");
+
  if(winners.length===1){
   await updateDoc(doc(db,"events",selectedEvent),{
-   status:"finished",championId:winners[0].id,
+   status:"finished",
+   championId:winners[0].id,
    championName:winners[0].name
   });
   msg("🏆 Juara event: "+winners[0].name);
   return;
  }
- if(winners.length%2!==0)return msg("Jumlah pemenang tidak genap. Hubungi admin.");
- if(matches.some(m=>m.round===round+1))return msg("Babak berikutnya sudah dibuat.");
+
  try{
   const p=shuffle(winners);
-  for(let i=0;i<p.length;i+=2){
+  const matchCount=Math.floor(p.length/2);
+  const hasBye=p.length%2===1;
+
+  for(let i=0;i<matchCount;i++){
+   const a=p[i*2];
+   const b=p[i*2+1];
    const flip=Math.random()<0.5;
-   const a=p[i],b=p[i+1];
+
    await addDoc(collection(db,"events",selectedEvent,"matches"),{
-    round:round+1,matchNo:i/2+1,
+    round:round+1,
+    matchNo:i+1,
     player1Id:a.id,player1:a.name,
     player2Id:b.id,player2:b.name,
-    leftId:flip?a.id:b.id,leftName:flip?a.name:b.name,
-    rightId:flip?b.id:a.id,rightName:flip?b.name:a.name,
-    leftWins:0,rightWins:0,winnerId:null,status:"ongoing"
+    leftId:flip?a.id:b.id,
+    leftName:flip?a.name:b.name,
+    rightId:flip?b.id:a.id,
+    rightName:flip?b.name:a.name,
+    leftWins:0,rightWins:0,
+    winnerId:null,status:"ongoing"
    });
   }
-  msg("Babak berikutnya berhasil dibuat.");
- }catch(e){msg("Gagal membuat babak: "+e.message)}
+
+  if(hasBye){
+   const pBye=p[p.length-1];
+
+   await addDoc(collection(db,"events",selectedEvent,"matches"),{
+    round:round+1,
+    matchNo:matchCount+1,
+    player1Id:pBye.id,
+    player1:pBye.name,
+    player2Id:null,
+    player2:"BYE",
+    leftId:pBye.id,
+    leftName:pBye.name,
+    rightId:null,
+    rightName:"BYE",
+    leftWins:2,
+    rightWins:0,
+    winnerId:pBye.id,
+    status:"complete",
+    isBye:true
+   });
+  }
+
+  msg(hasBye?
+   "Babak berikutnya dibuat. Satu peserta mendapat BYE.":
+   "Babak berikutnya berhasil dibuat."
+  );
+
+ }catch(e){
+  msg("Gagal membuat babak: "+e.message);
+ }
 };
+
 </script>
 </body>
 </html>
