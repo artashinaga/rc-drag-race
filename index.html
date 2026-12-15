@@ -281,7 +281,7 @@ function renderMatches(){
    return `<div class="match">
     <b>Pertandingan ${m.matchNo}</b>
     <div class="small">Jalur kiri: ${escapeHTML(m.leftName)} · Jalur kanan: ${escapeHTML(m.rightName)}</div>
-    <p>${escapeHTML(m.player1)} (${m.leftWins??0}) VS ${escapeHTML(m.player2)} (${m.rightWins??0})</p>
+    <p>${escapeHTML(m.leftName)} (${m.leftWins??0}) VS ${escapeHTML(m.rightName)} (${m.rightWins??0})</p>
     ${done?`<div class="winner">🏆 Pemenang: ${escapeHTML(winner)}</div>`:
     admin?`<button onclick="window.recordRace('${m.id}','left')">Kiri Menang Race</button>
     <button onclick="window.recordRace('${m.id}','right')">Kanan Menang Race</button>`:
