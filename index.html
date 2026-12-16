@@ -358,10 +358,46 @@ function loadEvent(){
 
 function renderParticipants(){
  $("participantCount").textContent=participants.length+" peserta";
+ const canManage=admin&&matches.length===0;
  $("participants").innerHTML=participants.length?
- participants.map((p,i)=>`<div class="item">${i+1}. ${escapeHTML(p.name)}</div>`).join(""):
+ participants.map((p,i)=>`<div class="item">
+  ${i+1}. ${escapeHTML(p.name)}
+  ${canManage?`<div class="row">
+   <button class="secondary" onclick="window.editParticipant('${p.id}')">Edit Nama</button>
+   <button class="secondary" onclick="window.deleteParticipant('${p.id}')">Hapus</button>
+  </div>`:""}
+ </div>`).join(""):
  "Belum ada peserta.";
 }
+
+window.editParticipant=async id=>{
+ if(!admin||!selectedEvent)return msg("Login Admin diperlukan.");
+ if(matches.length)return msg("Pendaftaran sudah terkunci karena pertandingan telah dimulai.");
+ const p=participants.find(x=>x.id===id);
+ if(!p)return msg("Peserta tidak ditemukan.");
+ const name=window.prompt("Ubah nama peserta:",p.name||"");
+ if(name===null)return;
+ const clean=name.trim();
+ if(!clean)return msg("Nama peserta tidak boleh kosong.");
+ if(participants.some(x=>x.id!==id&&(x.name||"").toLowerCase()===clean.toLowerCase()))
+  return msg("Nama peserta tersebut sudah digunakan.");
+ try{
+  await updateDoc(doc(db,"events",selectedEvent,"participants",id),{name:clean});
+  msg("Nama peserta berhasil diperbarui.");
+ }catch(e){msg("Gagal mengubah nama: "+e.message)}
+};
+
+window.deleteParticipant=async id=>{
+ if(!admin||!selectedEvent)return msg("Login Admin diperlukan.");
+ if(matches.length)return msg("Pendaftaran sudah terkunci karena pertandingan telah dimulai.");
+ const p=participants.find(x=>x.id===id);
+ if(!p)return msg("Peserta tidak ditemukan.");
+ if(!window.confirm('Hapus peserta "'+(p.name||"")+'" dari event ini?'))return;
+ try{
+  await deleteDoc(doc(db,"events",selectedEvent,"participants",id));
+  msg("Peserta berhasil dihapus.");
+ }catch(e){msg("Gagal menghapus peserta: "+e.message)}
+};
 
 function escapeHTML(s){
  return String(s??"").replace(/[&<>"']/g,c=>({
@@ -387,7 +423,10 @@ $("addParticipantBtn").onclick=async()=>{
  if(!admin||!selectedEvent)return msg("Login admin dan pilih event.");
  const name=$("participantName").value.trim();
  if(!name)return msg("Isi nama peserta.");
+ if(matches.length)return msg("Pendaftaran sudah terkunci karena pertandingan telah dimulai.");
  if(participants.length>=64)return msg("Maksimal 64 peserta.");
+ if(participants.some(p=>(p.name||"").toLowerCase()===name.toLowerCase()))
+  return msg("Nama peserta tersebut sudah terdaftar.");
  try{
   await addDoc(collection(db,"events",selectedEvent,"participants"),{
    name,createdAt:Date.now()
