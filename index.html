@@ -202,6 +202,7 @@ function showAdmin(){
  $("adminPanel").classList.toggle("hidden",!admin);
  $("archivePanel").classList.toggle("hidden",!admin);
  renderArchive();
+ renderParticipants();
  $("logoutBtn").hidden=!user;
  $("loginBtn").hidden=!!user;
  $("loginStatus").textContent=user?
@@ -349,6 +350,7 @@ function loadEvent(){
  });
  stopMatches=onSnapshot(collection(db,base,"matches"),s=>{
   matches=s.docs.map(d=>({id:d.id,...d.data()}));
+  renderParticipants();
   renderMatches();
  });
  const ev=events.find(e=>e.id===selectedEvent);
@@ -359,6 +361,8 @@ function loadEvent(){
 function renderParticipants(){
  $("participantCount").textContent=participants.length+" peserta";
  const canManage=admin&&matches.length===0;
+ $("addParticipantBtn").disabled=!admin||!selectedEvent||matches.length>0;
+ $("participantName").disabled=!admin||!selectedEvent||matches.length>0;
  $("participants").innerHTML=participants.length?
  participants.map((p,i)=>`<div class="item">
   ${i+1}. ${escapeHTML(p.name)}
