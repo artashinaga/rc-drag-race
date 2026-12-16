@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC Drag Race — Live Event</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10151e;color:#f4f6fa;font-family:Arial,sans-serif}
+header{background:#192333;padding:20px}
+header h1{margin:0;color:#ffad32;font-size:23px}
+header p{margin:7px 0 0;color:#aebbd0}
+main{max-width:900px;margin:auto;padding:16px}
+.card{background:#1b2738;padding:17px;border-radius:13px;margin-bottom:15px}
+.small{color:#aebbd0;font-size:13px}
+.status{display:inline-block;border-radius:20px;padding:6px 10px;background:#34465e;font-size:12px}
+.live{background:#174a38;color:#70e5a0}
+.item{padding:12px;border-bottom:1px solid #344258}
+.bracket-container{display:flex;gap:18px;overflow-x:auto;padding:12px 4px 20px;align-items:flex-start}
+.bracket-round{min-width:230px;flex:0 0 230px}
+.bracket-round h3{color:#ffad32;text-align:center;font-size:15px;margin:8px 0 14px}
+.bracket-match{background:#253448;border:1px solid #46546a;border-radius:10px;padding:12px;margin-bottom:18px}
+.bracket-label{color:#aebbd0;font-size:11px;margin-bottom:7px}
+.player{background:#192638;padding:10px;margin:5px 0;border-radius:6px;font-size:13px;overflow-wrap:anywhere}
+.player.winner{background:#174a38;color:#70e5a0;font-weight:bold}
+.score{float:right;color:#ffbd57;font-weight:bold}
+.podium{background:#174a38;border:2px solid #70e5a0;border-radius:12px;padding:18px;text-align:center;margin-top:15px}
+.podium h2{margin:0 0 12px}
+.podium p{margin:10px 0;font-size:17px}
+#notice{color:#ffca74}
+</style>
+</head>
+<body>
+<header><h1>🏁 RC DRAG RACE LIVE</h1><p>Papan informasi pertandingan</p></header>
+<main>
+ <section class="card">
+  <h2 id="eventName">Memuat event...</h2>
+  <span id="status" class="status">Menghubungkan...</span>
+  <p class="small">Halaman penonton · Tidak perlu login · Pembaruan otomatis</p>
+  <div id="updated" class="small"></div>
+ </section>
+ <section class="card">
+  <h2>Daftar Peserta</h2><div id="participants" class="small">Memuat peserta...</div>
+ </section>
+ <section class="card">
+  <h2>Bagan & Hasil Pertandingan</h2><div id="matches" class="small">Memuat pertandingan...</div>
+ </section>
+ <div id="podium"></div>
+ <p id="notice" class="small"></p>
+ <p class="small">RC Drag Race Manager V1 · Powered by Firebase</p>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import {getFirestore,doc,collection,onSnapshot} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+const firebaseConfig={
+ apiKey:"AIzaSyCh6sE3Roi306LQH1ywy6UzQGfhbFUnOYE",
+ authDomain:"rc-drag-race.firebaseapp.com",
+ projectId:"rc-drag-race",
+ storageBucket:"rc-drag-race.firebasestorage.app",
+ messagingSenderId:"690360744446",
+ appId:"1:690360744446:web:11335f026469692c9668af",
+ measurementId:"G-R6WJ91L61G"
+};
+const app=initializeApp(firebaseConfig);
+const db=getFirestore(app);
+const eventId=new URLSearchParams(location.search).get("event");
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+if(!eventId){
+ $("eventName").textContent="Link event tidak lengkap";
+ $("notice").textContent="Minta link Live Event dari Admin.";
+}else{
+ onSnapshot(doc(db,"events",eventId),snap=>{
+  if(!snap.exists()){
+   $("eventName").textContent="Event tidak ditemukan";
+   $("notice").textContent="Periksa kembali link yang dibagikan Admin.";
+   return;
+  }
+  const ev=snap.data();
+  $("eventName").textContent=ev.name||"RC Drag Race";
+  $("status").textContent=ev.status==="finished"?"SELESAI":ev.status==="running"?"SEDANG BERLANGSUNG":"PENDAFTARAN";
+  $("status").className="status "+(ev.status==="running"?"live":"");
+  $("updated").textContent="Data diperbarui otomatis saat Admin mengubah hasil.";
+  if(ev.status==="finished"&&ev.championName){
+   $("podium").innerHTML='<section class="card podium"><h2>🏆 HASIL AKHIR RC DRAG RACE</h2><p>🥇 Juara 1 — '+esc(ev.championName)+'</p><p>🥈 Juara 2 — '+esc(ev.runnerUpName||"-")+'</p><p>🥉 Juara 3 — '+esc(ev.thirdPlaceName||"-")+'</p></section>';
+  }else $("podium").innerHTML="";
+ },err=>{$("notice").textContent="Tidak dapat membaca event: "+err.message;});
+ onSnapshot(collection(db,"events",eventId,"participants"),snap=>{
+  const p=snap.docs.map(d=>d.data());
+  $("participants").innerHTML=p.length?p.map((x,i)=>'<div class="item">'+(i+1)+'. '+esc(x.name)+'</div>').join():"Belum ada peserta.";
+ },err=>{$("participants").textContent="Gagal memuat peserta: "+err.message;});
+ onSnapshot(collection(db,"events",eventId,"matches"),snap=>{
+  const ms=snap.docs.map(d=>({id:d.id,...d.data()}));
+  if(!ms.length){$("matches").textContent="Pertandingan belum dimulai.";return;}
+  const rounds=[...new Set(ms.map(m=>m.round))].sort((a,b)=>a-b);
+  $("matches").innerHTML='<div class="bracket-container">'+rounds.map(r=>{
+   const list=ms.filter(m=>m.round===r).sort((a,b)=>a.matchNo-b.matchNo);
+   return '<div class="bracket-round"><h3>'+(r===Math.max(...rounds)&&list.some(m=>m.matchType==="final")?'Babak Final & Juara 3':'Babak '+r)+'</h3>'+list.map(m=>{
+    const label=m.matchType==="final"?"FINAL":m.matchType==="thirdPlace"?"PEREBUTAN JUARA 3":"Pertandingan "+m.matchNo+(m.isBye?" · BYE":"");
+    return '<div class="bracket-match"><div class="bracket-label">'+label+'</div><div class="player '+(m.winnerId===m.leftId&&m.winnerId?'winner':'')+'">'+esc(m.leftName)+'<span class="score">'+(m.leftWins??0)+'</span></div><div class="player '+(m.winnerId===m.rightId&&m.winnerId?'winner':'')+'">'+esc(m.rightName)+'<span class="score">'+(m.rightWins??0)+'</span></div>'+(m.winnerId?'<div class="small">🏆 '+esc(m.winnerId===m.leftId?m.leftName:m.rightName)+'</div>':'<div class="small">Menunggu hasil</div>')+'</div>';
+   }).join('')+'</div>';
+  }).join('')+'</div>';
+ },err=>{$("matches").textContent="Gagal memuat pertandingan: "+err.message;});
+}
+</script>
+</body></html>
