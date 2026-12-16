@@ -428,7 +428,7 @@ function renderMatches(){
 
    html+=`<div class="bracket-match">
     <div class="bracket-label">
-     Pertandingan ${m.matchNo}
+     ${m.matchType==="final"?"FINAL":m.matchType==="thirdPlace"?"PEREBUTAN JUARA 3":"Pertandingan "+m.matchNo}
      ${m.isBye?' · BYE':''}
     </div>
 
@@ -464,8 +464,10 @@ function renderMatches(){
 
  if(ev?.status==="finished"&&ev.championName){
   html+=`<div class="champion-box">
-   <h2>🏆 JUARA RC DRAG RACE</h2>
-   <h2>${escapeHTML(ev.championName)}</h2>
+   <h2>🏆 HASIL AKHIR RC DRAG RACE</h2>
+   <h2>🥇 Juara 1 — ${escapeHTML(ev.championName)}</h2>
+   <h3>🥈 Juara 2 — ${escapeHTML(ev.runnerUpName||"-")}</h3>
+   <h3>🥉 Juara 3 — ${escapeHTML(ev.thirdPlaceName||"-")}</h3>
   </div>`;
  }
 
@@ -512,15 +514,31 @@ window.recordRace=async(id,side)=>{
    const roundMatches=matches.filter(x=>x.round===m.round);
    const winnerName=winnerId===m.leftId?m.leftName:m.rightName;
 
-   // Jika hanya ada satu pertandingan pada babak ini, berarti pertandingan final.
-   if(roundMatches.length===1){
-    await updateDoc(doc(db,"events",selectedEvent),{
-     status:"finished",
-     championId:winnerId,
-     championName:winnerName,
-     finishedAt:Date.now()
-    });
-    msg("🏆 Juara event: "+winnerName);
+   if(m.matchType==="final"||m.matchType==="thirdPlace"){
+    const updatedRound=roundMatches.map(x=>x.id===id?{
+     ...x,leftWins:lw,rightWins:rw,winnerId,status:"complete"
+    }:x);
+    const finalMatch=updatedRound.find(x=>x.matchType==="final");
+    const thirdMatch=updatedRound.find(x=>x.matchType==="thirdPlace");
+
+    if(finalMatch?.winnerId&&thirdMatch?.winnerId){
+     const championName=finalMatch.winnerId===finalMatch.leftId?finalMatch.leftName:finalMatch.rightName;
+     const runnerUpName=finalMatch.winnerId===finalMatch.leftId?finalMatch.rightName:finalMatch.leftName;
+     const thirdName=thirdMatch.winnerId===thirdMatch.leftId?thirdMatch.leftName:thirdMatch.rightName;
+     await updateDoc(doc(db,"events",selectedEvent),{
+      status:"finished",
+      championId:finalMatch.winnerId,
+      championName,
+      runnerUpId:finalMatch.winnerId===finalMatch.leftId?finalMatch.rightId:finalMatch.leftId,
+      runnerUpName,
+      thirdPlaceId:thirdMatch.winnerId,
+      thirdPlaceName:thirdName,
+      finishedAt:Date.now()
+     });
+     msg("🏆 Hasil akhir tersimpan: Juara 1 "+championName+", Juara 2 "+runnerUpName+", Juara 3 "+thirdName);
+    }else{
+     msg("Pertandingan selesai. Menunggu hasil "+(m.matchType==="final"?"perebutan juara 3":"final")+".");
+    }
    }else{
     msg("🏆 Pertandingan selesai. Pemenang: "+winnerName);
    }
@@ -536,21 +554,36 @@ window.recordRace=async(id,side)=>{
 $("nextRoundBtn").onclick=async()=>{
  if(!admin||!selectedEvent)
   return msg("Login admin dan pilih event.");
-
  if(!matches.length)
   return msg("Belum ada pertandingan.");
 
  const round=Math.max(...matches.map(m=>m.round));
-
- const current=matches
-  .filter(m=>m.round===round)
-  .sort((a,b)=>a.matchNo-b.matchNo);
+ const current=matches.filter(m=>m.round===round).sort((a,b)=>a.matchNo-b.matchNo);
 
  if(current.some(m=>!m.winnerId))
   return msg("Selesaikan semua pertandingan dahulu.");
-
  if(matches.some(m=>m.round===round+1))
   return msg("Babak berikutnya sudah dibuat.");
+
+ // Setelah final dan perebutan juara 3 selesai, simpan podium.
+ if(current.some(m=>m.matchType==="final")&&current.some(m=>m.matchType==="thirdPlace")){
+  const finalMatch=current.find(m=>m.matchType==="final");
+  const thirdMatch=current.find(m=>m.matchType==="thirdPlace");
+  const championName=finalMatch.winnerId===finalMatch.leftId?finalMatch.leftName:finalMatch.rightName;
+  const runnerUpName=finalMatch.winnerId===finalMatch.leftId?finalMatch.rightName:finalMatch.leftName;
+  const thirdName=thirdMatch.winnerId===thirdMatch.leftId?thirdMatch.leftName:thirdMatch.rightName;
+  await updateDoc(doc(db,"events",selectedEvent),{
+   status:"finished",
+   championId:finalMatch.winnerId,championName,
+   runnerUpId:finalMatch.winnerId===finalMatch.leftId?finalMatch.rightId:finalMatch.leftId,
+   runnerUpName,
+   thirdPlaceId:thirdMatch.winnerId,thirdPlaceName:thirdName,
+   finishedAt:Date.now()
+  });
+  msg("🏆 Podium tersimpan: "+championName+", "+runnerUpName+", "+thirdName);
+  renderMatches();
+  return;
+ }
 
  const winners=current.map(m=>({
   id:m.winnerId,
@@ -558,94 +591,75 @@ $("nextRoundBtn").onclick=async()=>{
   sourceMatchId:m.id,
   isBye:!!m.isBye
  }));
-
  if(winners.length===1){
   const champion=winners[0];
-
   await updateDoc(doc(db,"events",selectedEvent),{
-   status:"finished",
-   championId:champion.id,
-   championName:champion.name
+   status:"finished",championId:champion.id,championName:champion.name
   });
-
   msg("🏆 Juara event: "+champion.name);
   renderMatches();
   return;
  }
 
  try{
+  // Dua pertandingan terakhir sebelum final adalah semifinal.
+  // Pemenang masuk final; dua yang kalah bertemu untuk perebutan juara 3.
+  if(current.length===2&&winners.length===2&&!current.some(m=>m.matchType)){
+   const losers=current.map(m=>({
+    id:m.winnerId===m.leftId?m.rightId:m.leftId,
+    name:m.winnerId===m.leftId?m.rightName:m.leftName,
+    sourceMatchId:m.id
+   }));
+   const createPair=async(a,b,matchNo,matchType)=>{
+    const flip=Math.random()<0.5;
+    const left=flip?b:a, right=flip?a:b;
+    const ref=await addDoc(collection(db,"events",selectedEvent,"matches"),{
+     round:round+1,matchNo,matchType,
+     leftId:left.id,leftName:left.name,
+     rightId:right.id,rightName:right.name,
+     player1Id:a.id,player1:a.name,player2Id:b.id,player2:b.name,
+     leftWins:0,rightWins:0,winnerId:null,status:"ongoing"
+    });
+    await updateDoc(doc(db,"events",selectedEvent,"matches",a.sourceMatchId),{
+     nextMatchId:ref.id,nextSlot:left.id===a.id?"left":"right"
+    });
+    await updateDoc(doc(db,"events",selectedEvent,"matches",b.sourceMatchId),{
+     nextMatchId:ref.id,nextSlot:left.id===b.id?"left":"right"
+    });
+   };
+   await createPair(winners[0],winners[1],1,"final");
+   await createPair(losers[0],losers[1],2,"thirdPlace");
+   await updateDoc(doc(db,"events",selectedEvent),{status:"running"});
+   msg("Final dan pertandingan perebutan juara 3 berhasil dibuat.");
+   return;
+  }
+
   const byes=shuffle(winners.filter(w=>w.isBye));
   const normal=shuffle(winners.filter(w=>!w.isBye));
-
   const pairings=[];
   const paired=Math.min(byes.length,normal.length);
-
-  for(let i=0;i<paired;i++){
-   pairings.push([normal[i],byes[i]]);
-  }
-
-  const remaining=[
-   ...normal.slice(paired),
-   ...byes.slice(paired)
-  ];
-
-  for(let i=0;i<remaining.length;i+=2){
-   if(remaining[i+1]){
-    pairings.push([remaining[i],remaining[i+1]]);
-   }
-  }
+  for(let i=0;i<paired;i++)pairings.push([normal[i],byes[i]]);
+  const remaining=[...normal.slice(paired),...byes.slice(paired)];
+  for(let i=0;i<remaining.length;i+=2)if(remaining[i+1])pairings.push([remaining[i],remaining[i+1]]);
 
   for(let i=0;i<pairings.length;i++){
-   const a=pairings[i][0];
-   const b=pairings[i][1];
-
+   const a=pairings[i][0],b=pairings[i][1];
    const flip=Math.random()<0.5;
-
-   const left=flip?b:a;
-   const right=flip?a:b;
-
-   const newMatch=await addDoc(
-    collection(db,"events",selectedEvent,"matches"),
-    {
-     round:round+1,
-     matchNo:i+1,
-
-     player1Id:a.id,
-     player1:a.name,
-     player2Id:b.id,
-     player2:b.name,
-
-     leftId:left.id,
-     leftName:left.name,
-     rightId:right.id,
-     rightName:right.name,
-
-     leftWins:0,
-     rightWins:0,
-     winnerId:null,
-     status:"ongoing"
-    }
-   );
-
-   await updateDoc(
-    doc(db,"events",selectedEvent,"matches",a.sourceMatchId),
-    {
-     nextMatchId:newMatch.id,
-     nextSlot:left.id===a.id?"left":"right"
-    }
-   );
-
-   await updateDoc(
-    doc(db,"events",selectedEvent,"matches",b.sourceMatchId),
-    {
-     nextMatchId:newMatch.id,
-     nextSlot:left.id===b.id?"left":"right"
-    }
-   );
+   const left=flip?b:a,right=flip?a:b;
+   const ref=await addDoc(collection(db,"events",selectedEvent,"matches"),{
+    round:round+1,matchNo:i+1,
+    player1Id:a.id,player1:a.name,player2Id:b.id,player2:b.name,
+    leftId:left.id,leftName:left.name,rightId:right.id,rightName:right.name,
+    leftWins:0,rightWins:0,winnerId:null,status:"ongoing"
+   });
+   await updateDoc(doc(db,"events",selectedEvent,"matches",a.sourceMatchId),{
+    nextMatchId:ref.id,nextSlot:left.id===a.id?"left":"right"
+   });
+   await updateDoc(doc(db,"events",selectedEvent,"matches",b.sourceMatchId),{
+    nextMatchId:ref.id,nextSlot:left.id===b.id?"left":"right"
+   });
   }
-
-  msg("Babak berikutnya berhasil dibuat dan hubungan pertandingan tersimpan.");
-
+  msg("Babak berikutnya berhasil dibuat.");
  }catch(e){
   msg("Gagal membuat babak: "+e.message);
  }
