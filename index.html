@@ -246,7 +246,7 @@ $("eventSelect").onchange=()=>{
 
 $("shareResultBtn").onclick=async()=>{
  if(!selectedEvent)return msg("Pilih event terlebih dahulu.");
- const url=window.location.origin+window.location.pathname+"?event="+encodeURIComponent(selectedEvent);
+ const url=window.location.origin+window.location.pathname.replace(/[^/]*$/,"")+"public.html?event="+encodeURIComponent(selectedEvent);
  const ev=events.find(e=>e.id===selectedEvent);
  const title="Hasil "+(ev?.name||"RC Drag Race");
  try{
