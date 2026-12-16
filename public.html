@@ -87,7 +87,7 @@ if(!eventId){
  },err=>{$("notice").textContent="Tidak dapat membaca event: "+err.message;});
  onSnapshot(collection(db,"events",eventId,"participants"),snap=>{
   const p=snap.docs.map(d=>d.data());
-  $("participants").innerHTML=p.length?p.map((x,i)=>'<div class="item">'+(i+1)+'. '+esc(x.name)+'</div>').join():"Belum ada peserta.";
+  $("participants").innerHTML=p.length?p.map((x,i)=>'<div class="item">'+(i+1)+'. '+esc(x.name)+'</div>').join(""):"Belum ada peserta.";
  },err=>{$("participants").textContent="Gagal memuat peserta: "+err.message;});
  onSnapshot(collection(db,"events",eventId,"matches"),snap=>{
   const ms=snap.docs.map(d=>({id:d.id,...d.data()}));
