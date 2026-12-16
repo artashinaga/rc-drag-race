@@ -105,6 +105,8 @@ button:disabled{opacity:.4}
 <option value="">Memuat event...</option>
 </select>
 <div id="eventInfo" class="small">Pilih event untuk melihat pertandingan.</div>
+<button id="shareResultBtn" class="secondary" hidden>🔗 Bagikan Hasil Event</button>
+<div class="small">Link ini bisa dibuka peserta tanpa login Admin.</div>
 </div>
 
 <div class="card" id="loginCard">
@@ -185,6 +187,7 @@ let matches=[];
 let stopParticipants=null;
 let stopMatches=null;
 let events=[];
+let requestedEvent=new URLSearchParams(window.location.search).get("event")||"";
 
 const $=id=>document.getElementById(id);
 const msg=t=>{$("message").textContent=t};
@@ -215,15 +218,24 @@ onSnapshot(collection(db,"events"),snap=>{
  events=snap.docs.map(d=>({id:d.id,...d.data()}));
  const sel=$("eventSelect");
  const old=selectedEvent;
+ const preferred=requestedEvent||old;
  sel.innerHTML='<option value="">Pilih event</option>';
  events.forEach(e=>{
   const o=document.createElement("option");
   o.value=e.id;o.textContent=e.name||"Event";
   sel.appendChild(o);
  });
- if(events.some(e=>e.id===old))sel.value=old;
- else if(events.length){sel.value=events[0].id;selectedEvent=events[0].id;loadEvent()}
- else {selectedEvent="";clearEvent()}
+ if(events.some(e=>e.id===preferred)){
+  sel.value=preferred;
+  selectedEvent=preferred;
+  requestedEvent="";
+  loadEvent();
+ }else if(events.length){
+  sel.value=events[0].id;
+  selectedEvent=events[0].id;
+  loadEvent();
+ }else {selectedEvent="";clearEvent()}
+ $("shareResultBtn").hidden=!selectedEvent;
  if(selectedEvent)renderMatches();
 });
 
@@ -232,12 +244,33 @@ $("eventSelect").onchange=()=>{
  loadEvent();
 };
 
+$("shareResultBtn").onclick=async()=>{
+ if(!selectedEvent)return msg("Pilih event terlebih dahulu.");
+ const url=window.location.origin+window.location.pathname+"?event="+encodeURIComponent(selectedEvent);
+ const ev=events.find(e=>e.id===selectedEvent);
+ const title="Hasil "+(ev?.name||"RC Drag Race");
+ try{
+  if(navigator.share){
+   await navigator.share({title,text:"Lihat bagan dan hasil pertandingan RC Drag Race:",url});
+   msg("Link event siap dibagikan.");
+  }else if(navigator.clipboard&&window.isSecureContext){
+   await navigator.clipboard.writeText(url);
+   msg("Link event berhasil disalin. Silakan bagikan ke peserta.");
+  }else{
+   window.prompt("Salin link hasil event ini:",url);
+  }
+ }catch(e){
+  if(e.name!=="AbortError")msg("Tidak dapat membagikan link: "+e.message);
+ }
+};
+
 function clearEvent(){
  participants=[];matches=[];
  $("participants").textContent="Belum ada event.";
  $("matches").textContent="Belum ada event.";
  $("eventInfo").textContent="Buat atau pilih event.";
  $("participantCount").textContent="0 peserta";
+ $("shareResultBtn").hidden=true;
 }
 
 function loadEvent(){
@@ -256,6 +289,7 @@ function loadEvent(){
  });
  const ev=events.find(e=>e.id===selectedEvent);
  $("eventInfo").textContent=ev?.name||"Event";
+ $("shareResultBtn").hidden=false;
 }
 
 function renderParticipants(){
