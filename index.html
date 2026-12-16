@@ -308,7 +308,6 @@ window.deleteArchivedEvent=async id=>{
  const ok=window.confirm('Hapus permanen event "'+(ev.name||"Event")+'" beserta seluruh peserta dan pertandingan? Tindakan ini tidak dapat dibatalkan.');
  if(!ok)return;
  try{
-  const base=collection(db,"events",id);
   const [ps,ms]=await Promise.all([
    getDocs(collection(db,"events",id,"participants")),
    getDocs(collection(db,"events",id,"matches"))
