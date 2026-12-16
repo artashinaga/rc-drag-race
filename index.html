@@ -224,6 +224,7 @@ onSnapshot(collection(db,"events"),snap=>{
  if(events.some(e=>e.id===old))sel.value=old;
  else if(events.length){sel.value=events[0].id;selectedEvent=events[0].id;loadEvent()}
  else {selectedEvent="";clearEvent()}
+ if(selectedEvent)renderMatches();
 });
 
 $("eventSelect").onchange=()=>{
@@ -474,8 +475,21 @@ window.recordRace=async(id,side)=>{
   );
 
   if(winnerId){
-   msg("🏆 Pertandingan selesai. Pemenang: "+
-    (winnerId===m.leftId?m.leftName:m.rightName));
+   const roundMatches=matches.filter(x=>x.round===m.round);
+   const winnerName=winnerId===m.leftId?m.leftName:m.rightName;
+
+   // Jika hanya ada satu pertandingan pada babak ini, berarti pertandingan final.
+   if(roundMatches.length===1){
+    await updateDoc(doc(db,"events",selectedEvent),{
+     status:"finished",
+     championId:winnerId,
+     championName:winnerName,
+     finishedAt:Date.now()
+    });
+    msg("🏆 Juara event: "+winnerName);
+   }else{
+    msg("🏆 Pertandingan selesai. Pemenang: "+winnerName);
+   }
   }else{
    msg("Hasil race berhasil dicatat. Skor diperbarui.");
   }
