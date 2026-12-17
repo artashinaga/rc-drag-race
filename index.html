@@ -141,9 +141,10 @@ button:disabled{opacity:.4}
 </div>
 
 <div class="card hidden" id="archivePanel">
-<h2>Arsip Event Selesai</h2>
-<div class="small">Event yang selesai akan tersimpan di sini dan tetap bisa dibuka kembali.</div>
-<div id="archiveList" class="small">Memuat arsip...</div>
+<h2>Riwayat Event</h2>
+<div class="small">Semua event tersimpan di sini. Cari, buka, atau bagikan hasil event kapan saja.</div>
+<input id="archiveSearch" type="search" placeholder="Cari nama event..." style="width:100%;margin:8px 0 12px">
+<div id="archiveList" class="small">Memuat riwayat...</div>
 </div>
 
 <div class="card" id="loginCard">
@@ -309,21 +310,22 @@ $("shareResultBtn").onclick=async()=>{
 
 function renderArchive(){
  if(!$("archiveList"))return;
- if(!admin){$("archiveList").textContent="Login Admin untuk mengelola arsip.";return;}
- const archived=events.filter(e=>e.status==="finished")
-  .sort((a,b)=>(b.finishedAt||b.createdAt||0)-(a.finishedAt||a.createdAt||0));
- if(!archived.length){
-  $("archiveList").textContent="Belum ada event selesai.";
-  return;
- }
- $("archiveList").innerHTML=archived.map(e=>{
-  const date=e.finishedAt?new Date(e.finishedAt).toLocaleString("id-ID"):"";
+ if(!admin){$("archiveList").textContent="Login Admin untuk melihat riwayat.";return;}
+ const q=($("archiveSearch")?.value||"").trim().toLowerCase();
+ const history=[...events].sort((a,b)=>(b.createdAt||b.finishedAt||0)-(a.createdAt||a.finishedAt||0))
+  .filter(e=>(e.name||"Event").toLowerCase().includes(q));
+ if(!history.length){$("archiveList").textContent=q?"Event yang cocok tidak ditemukan.":"Belum ada riwayat event.";return;}
+ const statusLabel=e=>e.status==="finished"?"SELESAI":e.status==="running"?"BERLANGSUNG":"PENDAFTARAN";
+ $("archiveList").innerHTML=history.map(e=>{
+  const stamp=e.finishedAt||e.createdAt;
+  const date=stamp?new Date(stamp).toLocaleString("id-ID"):"Tanggal tidak tersedia";
   return '<div class="item"><strong>'+escapeHTML(e.name||"Event")+'</strong>'+
-   '<div class="small">'+escapeHTML(date)+'</div>'+
-   '<div class="row"><button class="secondary" onclick="window.openArchivedEvent(\''+e.id+'\')">Buka Hasil</button>'+
-   '<button class="secondary" onclick="window.deleteArchivedEvent(\''+e.id+'\')">Hapus Arsip</button></div></div>';
+   '<div class="small">'+statusLabel(e)+' · '+escapeHTML(date)+'</div>'+
+   '<div class="row"><button class="secondary" onclick="window.openArchivedEvent(\''+e.id+'\')">Buka Event</button>'+
+   '<button class="secondary" onclick="window.shareArchivedEvent(\''+e.id+'\')">Bagikan Link</button></div></div>';
  }).join("");
 }
+$("archiveSearch").addEventListener("input",renderArchive);
 
 window.openArchivedEvent=id=>{
  if(!admin)return msg("Login Admin diperlukan.");
@@ -335,31 +337,18 @@ window.openArchivedEvent=id=>{
  msg("Arsip event dibuka. Link hasil dapat dibagikan seperti biasa.");
 };
 
-window.deleteArchivedEvent=async id=>{
- if(!admin)return msg("Hanya Admin yang dapat menghapus arsip.");
+
+
+window.shareArchivedEvent=async id=>{
+ if(!admin)return msg("Login Admin diperlukan.");
  const ev=events.find(e=>e.id===id);
  if(!ev)return msg("Event tidak ditemukan.");
- const ok=window.confirm('Hapus permanen event "'+(ev.name||"Event")+'" beserta seluruh peserta dan pertandingan? Tindakan ini tidak dapat dibatalkan.');
- if(!ok)return;
+ const url=window.location.origin+window.location.pathname.replace(/[^/]*$/,"")+"public.html?event="+encodeURIComponent(id);
  try{
-  const [ps,ms]=await Promise.all([
-   getDocs(collection(db,"events",id,"participants")),
-   getDocs(collection(db,"events",id,"matches"))
-  ]);
-  await Promise.all([
-   ...ps.docs.map(d=>deleteDoc(d.ref)),
-   ...ms.docs.map(d=>deleteDoc(d.ref))
-  ]);
-  await deleteDoc(doc(db,"events",id));
-  if(selectedEvent===id){
-   selectedEvent="";
-   $("eventSelect").value="";
-   clearEvent();
-  }
-  msg("Arsip event berhasil dihapus.");
- }catch(e){
-  msg("Penghapusan gagal: "+e.message);
- }
+  if(navigator.share)await navigator.share({title:"Hasil "+(ev.name||"RC Drag Race"),text:"Lihat hasil RC Drag Race:",url});
+  else if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);msg("Link event berhasil disalin.");}
+  else window.prompt("Salin link hasil event ini:",url);
+ }catch(e){if(e.name!=="AbortError")msg("Tidak dapat membagikan link: "+e.message);}
 };
 
 function clearEvent(){
