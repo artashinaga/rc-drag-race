@@ -578,7 +578,24 @@ function renderMatches(){
   </div>`;
  }
 
+ // Simpan posisi tampilan sebelum kartu pertandingan dibuat ulang.
+ const oldBracket=$("matches").querySelector(".bracket-container");
+ const savedLeft=oldBracket?oldBracket.scrollLeft:0;
+ const savedTop=oldBracket?oldBracket.scrollTop:0;
+ const savedPageX=window.scrollX;
+ const savedPageY=window.scrollY;
+
  $("matches").innerHTML=html;
+
+ // Pulihkan posisi horizontal dan posisi halaman setelah pembaruan Firestore.
+ requestAnimationFrame(()=>{
+  const newBracket=$("matches").querySelector(".bracket-container");
+  if(newBracket){
+   newBracket.scrollLeft=savedLeft;
+   newBracket.scrollTop=savedTop;
+  }
+  window.scrollTo(savedPageX,savedPageY);
+ });
 }
 
 window.recordRace=async(id,side)=>{
