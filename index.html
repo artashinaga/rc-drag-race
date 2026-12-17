@@ -322,7 +322,8 @@ function renderArchive(){
   return '<div class="item"><strong>'+escapeHTML(e.name||"Event")+'</strong>'+
    '<div class="small">'+statusLabel(e)+' · '+escapeHTML(date)+'</div>'+
    '<div class="row"><button class="secondary" onclick="window.openArchivedEvent(\''+e.id+'\')">Buka Event</button>'+
-   '<button class="secondary" onclick="window.shareArchivedEvent(\''+e.id+'\')">Bagikan Link</button></div></div>';
+   '<button class="secondary" onclick="window.shareArchivedEvent(\''+e.id+'\')">Bagikan Link</button>'+
+   '<button class="danger" onclick="window.deleteEventPermanently(\''+e.id+'\')">Hapus Event</button></div></div>';
  }).join("");
 }
 $("archiveSearch").addEventListener("input",renderArchive);
@@ -339,6 +340,27 @@ window.openArchivedEvent=id=>{
 
 
 
+window.deleteEventPermanently=async id=>{
+ if(!admin)return msg("Login Admin diperlukan.");
+ const ev=events.find(e=>e.id===id);
+ if(!ev)return msg("Event tidak ditemukan.");
+ if(!confirm("HAPUS PERMANEN event '"+(ev.name||"Event")+"' beserta seluruh peserta dan pertandingan? Tindakan ini tidak dapat dibatalkan."))return;
+ try{
+  for(const sub of ["participants","matches"]){
+   const snap=await getDocs(collection(db,"events",id,sub));
+   for(const item of snap.docs)await deleteDoc(item.ref);
+  }
+  await deleteDoc(doc(db,"events",id));
+  if(selectedEvent===id){
+   if(stopParticipants)stopParticipants();
+   if(stopMatches)stopMatches();
+   selectedEvent=null;participants=[];matches=[];
+   $("eventSelect").value="";
+   clearEvent();
+  }
+  msg("Event dan seluruh datanya berhasil dihapus.");
+ }catch(err){msg("Gagal menghapus event: "+err.message);}
+};
 window.shareArchivedEvent=async id=>{
  if(!admin)return msg("Login Admin diperlukan.");
  const ev=events.find(e=>e.id===id);
