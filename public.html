@@ -48,7 +48,7 @@ main{max-width:900px;margin:auto;padding:16px}
   <div id="participants" class="small">Memuat peserta...</div>
  </section>
  <section class="card">
-  <h2>Bagan & Hasil Pertandingan</h2><div id="matches" class="small">Memuat pertandingan...</div>
+  <h2>Bagan & Hasil Pertandingan</h2><input id="matchSearch" type="search" placeholder="Cari nama peserta atau nomor pertandingan..." style="width:100%;margin:8px 0 12px"><div id="matches" class="small">Memuat pertandingan...</div>
  </section>
  <div id="podium"></div>
  <p id="notice" class="small"></p>
@@ -71,6 +71,7 @@ const db=getFirestore(app);
 const eventId=new URLSearchParams(location.search).get("event");
 let activeRound=null;
 let participantQuery="";
+let matchQuery="";
 const $=id=>document.getElementById(id);
 function filterPublicParticipants(){
  const q=participantQuery.trim().toLowerCase();
@@ -81,6 +82,16 @@ function filterPublicParticipants(){
 $("participantSearch").addEventListener("input",e=>{
  participantQuery=e.target.value;
  filterPublicParticipants();
+});
+function filterPublicMatches(){
+ const q=matchQuery.trim().toLowerCase();
+ document.querySelectorAll("[data-public-match]").forEach(el=>{
+  el.hidden=!!q&&!el.dataset.publicMatch.includes(q);
+ });
+}
+$("matchSearch").addEventListener("input",e=>{
+ matchQuery=e.target.value;
+ filterPublicMatches();
 });
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 if(!eventId){
@@ -121,9 +132,10 @@ if(!eventId){
    const list=ms.filter(m=>m.round===r).sort((a,b)=>a.matchNo-b.matchNo);
    return '<div class="bracket-round"><h3>'+(r===Math.max(...rounds)&&list.some(m=>m.matchType==="final")?'Babak Final & Juara 3':'Babak '+r)+'</h3>'+list.map(m=>{
     const label=m.matchType==="final"?"FINAL":m.matchType==="thirdPlace"?"PEREBUTAN JUARA 3":"Pertandingan "+m.matchNo+(m.isBye?" · BYE":"");
-    return '<div class="bracket-match"><div class="bracket-label">'+label+'</div><div class="player '+(m.winnerId===m.leftId&&m.winnerId?'winner':'')+'">'+esc(m.leftName)+'<span class="score">'+(m.leftWins??0)+'</span></div><div class="player '+(m.winnerId===m.rightId&&m.winnerId?'winner':'')+'">'+esc(m.rightName)+'<span class="score">'+(m.rightWins??0)+'</span></div>'+(m.winnerId?'<div class="small">🏆 '+esc(m.winnerId===m.leftId?m.leftName:m.rightName)+'</div>':'<div class="small">Menunggu hasil</div>')+'</div>';
+    return '<div class="bracket-match" data-public-match="'+esc(String(m.matchNo||"")+" "+String(m.leftName||"")+" "+String(m.rightName||"")+" "+label).toLowerCase()+'"><div class="bracket-label">'+label+'</div><div class="player '+(m.winnerId===m.leftId&&m.winnerId?'winner':'')+'">'+esc(m.leftName)+'<span class="score">'+(m.leftWins??0)+'</span></div><div class="player '+(m.winnerId===m.rightId&&m.winnerId?'winner':'')+'">'+esc(m.rightName)+'<span class="score">'+(m.rightWins??0)+'</span></div>'+(m.winnerId?'<div class="small">🏆 '+esc(m.winnerId===m.leftId?m.leftName:m.rightName)+'</div>':'<div class="small">Menunggu hasil</div>')+'</div>';
    }).join('')+'</div>';
   }).join('')+'</div>';
+  filterPublicMatches();
   $("matches").querySelectorAll("[data-round]").forEach(btn=>{
    btn.addEventListener("click",()=>{
     activeRound=Number(btn.dataset.round);
@@ -135,6 +147,7 @@ if(!eventId){
      return '<div class="bracket-match"><div class="bracket-label">'+label+'</div><div class="player '+(m.winnerId===m.leftId&&m.winnerId?'winner':'')+'">'+esc(m.leftName)+'<span class="score">'+(m.leftWins??0)+'</span></div><div class="player '+(m.winnerId===m.rightId&&m.winnerId?'winner':'')+'">'+esc(m.rightName)+'<span class="score">'+(m.rightWins??0)+'</span></div>'+(m.winnerId?'<div class="small">🏆 '+esc(m.winnerId===m.leftId?m.leftName:m.rightName)+'</div>':'<div class="small">Menunggu hasil</div>')+'</div>';
     }).join('')+'</div>';
     $("matches").querySelector(".bracket-container").innerHTML=roundsHtml;
+    filterPublicMatches();
    });
   });
  },err=>{$("matches").textContent="Gagal memuat pertandingan: "+err.message;});
