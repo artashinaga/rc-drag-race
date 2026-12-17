@@ -59,22 +59,47 @@ button:disabled{opacity:.4}
 
 .bracket-player {
   background: #192638;
-  padding: 10px;
-  margin: 5px 0;
-  border-radius: 6px;
-  font-size: 13px;
+  padding: 12px;
+  margin: 7px 0;
+  border: 1px solid #3b4c63;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.35;
   overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 .bracket-player.winner {
   background: #174a38;
   color: #70e5a0;
+  border-color: #36845f;
 }
 
 .bracket-score {
-  float: right;
+  flex: 0 0 auto;
+  min-width: 30px;
+  text-align: center;
   color: #ffbd57;
+  background: #101a29;
+  border-radius: 7px;
+  padding: 5px 8px;
+  font-size: 16px;
   font-weight: bold;
+}
+
+.bracket-match button {
+  min-height: 46px;
+  margin: 7px 2px 0;
+  font-size: 14px;
+}
+
+@media(max-width:520px) {
+  .bracket-match { padding: 14px; margin-bottom: 14px; }
+  .bracket-match button { width: calc(100% - 4px); }
+  .bracket-player { font-size: 14px; min-height: 46px; }
 }
 
 .bracket-label {
