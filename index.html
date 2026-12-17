@@ -90,7 +90,14 @@ button:disabled{opacity:.4}
   padding: 18px;
   text-align: center;
   margin-top: 15px;
-}</style>
+}
+
+.round-navigation{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;margin-bottom:8px}
+.round-navigation button{flex:0 0 auto;white-space:nowrap;padding:9px 13px}
+.round-navigation button.active{background:#ffad32;color:#172235}
+.bracket-container{overflow-x:hidden}
+.bracket-round{min-width:0;flex:1 1 auto;width:100%}
+</style>
 </head>
 <body>
 <header>
@@ -190,6 +197,7 @@ let admin=false;
 let selectedEvent="";
 let participants=[];
 let matches=[];
+let activeRound=null;
 let stopParticipants=null;
 let stopMatches=null;
 let events=[];
@@ -518,10 +526,18 @@ function renderMatches(){
 
  const rounds=[...new Set(matches.map(m=>m.round))]
   .sort((a,b)=>a-b);
+ if(activeRound===null||!rounds.includes(activeRound)) activeRound=rounds[0];
+ const visibleRound=activeRound;
 
- let html='<div class="bracket-container">';
-
+ let html='<div class="round-navigation">';
  rounds.forEach(r=>{
+  const roundMatches=matches.filter(m=>m.round===r);
+  const done=roundMatches.filter(m=>m.winnerId).length;
+  html+=`<button class="${r===visibleRound?'active':'secondary'}" onclick="window.showRound(${r})">Babak ${r} · ${done}/${roundMatches.length}</button>`;
+ });
+ html+='</div><div class="bracket-container">';
+
+ rounds.filter(r=>r===visibleRound).forEach(r=>{
   const list=matches
    .filter(m=>m.round===r)
    .sort((a,b)=>a.matchNo-b.matchNo);
@@ -597,6 +613,11 @@ function renderMatches(){
   window.scrollTo(savedPageX,savedPageY);
  });
 }
+
+window.showRound=(round)=>{
+ activeRound=round;
+ renderMatches();
+};
 
 window.recordRace=async(id,side)=>{
  if(!admin)
