@@ -91,16 +91,15 @@ button:disabled{opacity:.4}
 }
 
 .bracket-match button {
-  min-height: 46px;
-  margin: 7px 2px 0;
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin: 8px 0 0;
   font-size: 14px;
 }
 
-@media(max-width:520px) {
-  .bracket-match { padding: 14px; margin-bottom: 14px; }
-  .bracket-match button { width: calc(100% - 4px); }
-  .bracket-player { font-size: 14px; min-height: 46px; }
-}
+.bracket-match { padding: 14px; margin-bottom: 14px; }
+.bracket-player { font-size: 14px; min-height: 46px; }
 
 .bracket-label {
   color: #aebbd0;
