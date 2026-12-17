@@ -16,8 +16,11 @@ main{max-width:900px;margin:auto;padding:16px}
 .status{display:inline-block;border-radius:20px;padding:6px 10px;background:#34465e;font-size:12px}
 .live{background:#174a38;color:#70e5a0}
 .item{padding:12px;border-bottom:1px solid #344258}
-.bracket-container{display:flex;gap:18px;overflow-x:auto;padding:12px 4px 20px;align-items:flex-start}
-.bracket-round{min-width:230px;flex:0 0 230px}
+.round-navigation{display:flex;gap:8px;overflow-x:auto;padding:8px 0 12px;margin-bottom:8px}
+.round-navigation button{flex:0 0 auto;white-space:nowrap;padding:9px 13px;background:#34445a;color:white;border:0;border-radius:8px}
+.round-navigation button.active{background:#ffad32;color:#172235}
+.bracket-container{display:block;overflow-x:hidden;padding:8px 0 16px}
+.bracket-round{min-width:0;width:100%}
 .bracket-round h3{color:#ffad32;text-align:center;font-size:15px;margin:8px 0 14px}
 .bracket-match{background:#253448;border:1px solid #46546a;border-radius:10px;padding:12px;margin-bottom:18px}
 .bracket-label{color:#aebbd0;font-size:11px;margin-bottom:7px}
@@ -64,6 +67,7 @@ const firebaseConfig={
 const app=initializeApp(firebaseConfig);
 const db=getFirestore(app);
 const eventId=new URLSearchParams(location.search).get("event");
+let activeRound=null;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 if(!eventId){
@@ -93,13 +97,32 @@ if(!eventId){
   const ms=snap.docs.map(d=>({id:d.id,...d.data()}));
   if(!ms.length){$("matches").textContent="Pertandingan belum dimulai.";return;}
   const rounds=[...new Set(ms.map(m=>m.round))].sort((a,b)=>a-b);
-  $("matches").innerHTML='<div class="bracket-container">'+rounds.map(r=>{
+  if(activeRound===null||!rounds.includes(activeRound)) activeRound=rounds[0];
+  const nav='<div class="round-navigation">'+rounds.map(r=>{
+   const list=ms.filter(m=>m.round===r);
+   const done=list.filter(m=>m.winnerId).length;
+   return '<button class="'+(r===activeRound?'active':'')+'" data-round="'+r+'">Babak '+r+' · '+done+'/'+list.length+'</button>';
+  }).join('')+'</div>';
+  $("matches").innerHTML=nav+'<div class="bracket-container">'+rounds.filter(r=>r===activeRound).map(r=>{
    const list=ms.filter(m=>m.round===r).sort((a,b)=>a.matchNo-b.matchNo);
    return '<div class="bracket-round"><h3>'+(r===Math.max(...rounds)&&list.some(m=>m.matchType==="final")?'Babak Final & Juara 3':'Babak '+r)+'</h3>'+list.map(m=>{
     const label=m.matchType==="final"?"FINAL":m.matchType==="thirdPlace"?"PEREBUTAN JUARA 3":"Pertandingan "+m.matchNo+(m.isBye?" · BYE":"");
     return '<div class="bracket-match"><div class="bracket-label">'+label+'</div><div class="player '+(m.winnerId===m.leftId&&m.winnerId?'winner':'')+'">'+esc(m.leftName)+'<span class="score">'+(m.leftWins??0)+'</span></div><div class="player '+(m.winnerId===m.rightId&&m.winnerId?'winner':'')+'">'+esc(m.rightName)+'<span class="score">'+(m.rightWins??0)+'</span></div>'+(m.winnerId?'<div class="small">🏆 '+esc(m.winnerId===m.leftId?m.leftName:m.rightName)+'</div>':'<div class="small">Menunggu hasil</div>')+'</div>';
    }).join('')+'</div>';
   }).join('')+'</div>';
+  $("matches").querySelectorAll("[data-round]").forEach(btn=>{
+   btn.addEventListener("click",()=>{
+    activeRound=Number(btn.dataset.round);
+    // Pindah babak tanpa mengubah data pertandingan.
+    $("matches").querySelectorAll("[data-round]").forEach(b=>b.classList.toggle("active",Number(b.dataset.round)===activeRound));
+    const selected=ms.filter(m=>m.round===activeRound).sort((a,b)=>a.matchNo-b.matchNo);
+    const roundsHtml='<div class="bracket-round"><h3>Babak '+activeRound+'</h3>'+selected.map(m=>{
+     const label=m.matchType==="final"?"FINAL":m.matchType==="thirdPlace"?"PEREBUTAN JUARA 3":"Pertandingan "+m.matchNo+(m.isBye?" · BYE":"");
+     return '<div class="bracket-match"><div class="bracket-label">'+label+'</div><div class="player '+(m.winnerId===m.leftId&&m.winnerId?'winner':'')+'">'+esc(m.leftName)+'<span class="score">'+(m.leftWins??0)+'</span></div><div class="player '+(m.winnerId===m.rightId&&m.winnerId?'winner':'')+'">'+esc(m.rightName)+'<span class="score">'+(m.rightWins??0)+'</span></div>'+(m.winnerId?'<div class="small">🏆 '+esc(m.winnerId===m.leftId?m.leftName:m.rightName)+'</div>':'<div class="small">Menunggu hasil</div>')+'</div>';
+    }).join('')+'</div>';
+    $("matches").querySelector(".bracket-container").innerHTML=roundsHtml;
+   });
+  });
  },err=>{$("matches").textContent="Gagal memuat pertandingan: "+err.message;});
 }
 </script>
