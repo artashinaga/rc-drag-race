@@ -176,6 +176,7 @@ button:disabled{opacity:.4}
 
 <div class="card">
 <h2>Daftar Peserta</h2>
+<input id="participantSearch" type="search" placeholder="Cari nama peserta..." oninput="window.filterParticipants(this.value)" style="width:100%;margin:8px 0 12px">
 <div id="participants">Pilih event.</div>
 </div>
 
@@ -396,7 +397,7 @@ function renderParticipants(){
  $("addParticipantBtn").disabled=!admin||!selectedEvent||matches.length>0;
  $("participantName").disabled=!admin||!selectedEvent||matches.length>0;
  $("participants").innerHTML=participants.length?
- participants.map((p,i)=>`<div class="item">
+ participants.map((p,i)=>`<div class="item" data-participant-search="${escapeHTML((p.name||"").toLowerCase())}">
   ${i+1}. ${escapeHTML(p.name)}
   ${canManage?`<div class="row">
    <button class="secondary" onclick="window.editParticipant('${p.id}')">Edit Nama</button>
@@ -404,7 +405,18 @@ function renderParticipants(){
   </div>`:""}
  </div>`).join(""):
  "Belum ada peserta.";
+ const search=$("participantSearch");
+ if(search)window.filterParticipants(search.value);
 }
+
+window.filterParticipants=(value)=>{
+ const q=String(value||"").trim().toLowerCase();
+ document.querySelectorAll("[data-participant-search]").forEach(el=>{el.hidden=!!q&&!el.dataset.participantSearch.includes(q);});
+};
+window.filterMatches=(value)=>{
+ const q=String(value||"").trim().toLowerCase();
+ document.querySelectorAll("[data-match-search]").forEach(el=>{el.hidden=!!q&&!el.dataset.matchSearch.includes(q);});
+};
 
 window.editParticipant=async id=>{
  if(!admin||!selectedEvent)return msg("Login Admin diperlukan.");
@@ -553,7 +565,7 @@ function renderMatches(){
  if(activeRound===null||!rounds.includes(activeRound)) activeRound=rounds[0];
  const visibleRound=activeRound;
 
- let html='<div class="round-navigation">';
+ let html='<input id="matchSearch" type="search" placeholder="Cari peserta atau nomor pertandingan pada babak ini..." oninput="window.filterMatches(this.value)" style="width:100%;margin:8px 0 12px"><div class="round-navigation">';
  rounds.forEach(r=>{
   const roundMatches=matches.filter(m=>m.round===r);
   const done=roundMatches.filter(m=>m.winnerId).length;
@@ -573,7 +585,7 @@ function renderMatches(){
    const leftWinner=m.winnerId===m.leftId;
    const rightWinner=m.winnerId===m.rightId;
 
-   html+=`<div class="bracket-match">
+   html+=`<div class="bracket-match" data-match-search="${escapeHTML(((m.leftName||"")+" "+(m.rightName||"")+" "+(m.matchNo||"")+" "+(m.matchType||"")).toLowerCase())}">
     <div class="bracket-label">
      ${m.matchType==="final"?"FINAL":m.matchType==="thirdPlace"?"PEREBUTAN JUARA 3":"Pertandingan "+m.matchNo}
      ${m.isBye?' · BYE':''}
