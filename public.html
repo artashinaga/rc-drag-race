@@ -43,7 +43,9 @@ main{max-width:900px;margin:auto;padding:16px}
   <div id="updated" class="small"></div>
  </section>
  <section class="card">
-  <h2>Daftar Peserta</h2><div id="participants" class="small">Memuat peserta...</div>
+  <h2>Daftar Peserta</h2>
+  <input id="participantSearch" type="search" placeholder="Cari nama peserta..." style="width:100%;margin:8px 0 12px">
+  <div id="participants" class="small">Memuat peserta...</div>
  </section>
  <section class="card">
   <h2>Bagan & Hasil Pertandingan</h2><div id="matches" class="small">Memuat pertandingan...</div>
@@ -68,6 +70,17 @@ const app=initializeApp(firebaseConfig);
 const db=getFirestore(app);
 const eventId=new URLSearchParams(location.search).get("event");
 let activeRound=null;
+let participantQuery="";
+function filterPublicParticipants(){
+ const q=participantQuery.trim().toLowerCase();
+ document.querySelectorAll("[data-public-participant]").forEach(el=>{
+  el.hidden=!!q&&!el.dataset.publicParticipant.includes(q);
+ });
+}
+$("participantSearch").addEventListener("input",e=>{
+ participantQuery=e.target.value;
+ filterPublicParticipants();
+});
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 if(!eventId){
@@ -91,7 +104,8 @@ if(!eventId){
  },err=>{$("notice").textContent="Tidak dapat membaca event: "+err.message;});
  onSnapshot(collection(db,"events",eventId,"participants"),snap=>{
   const p=snap.docs.map(d=>d.data());
-  $("participants").innerHTML=p.length?p.map((x,i)=>'<div class="item">'+(i+1)+'. '+esc(x.name)+'</div>').join(""):"Belum ada peserta.";
+  $("participants").innerHTML=p.length?p.map((x,i)=>'<div class="item" data-public-participant="'+esc(String(x.name||"").toLowerCase())+'">'+(i+1)+'. '+esc(x.name)+'</div>').join(""):"Belum ada peserta.";
+  filterPublicParticipants();
  },err=>{$("participants").textContent="Gagal memuat peserta: "+err.message;});
  onSnapshot(collection(db,"events",eventId,"matches"),snap=>{
   const ms=snap.docs.map(d=>({id:d.id,...d.data()}));
