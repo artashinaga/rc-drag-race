@@ -785,8 +785,18 @@ $("nextRoundBtn").onclick=async()=>{
  }));
  if(winners.length===1){
   const champion=winners[0];
+  const earlierMatches=matches.filter(m=>m.round<round&&!m.isBye&&m.winnerId);
+  const preliminary=participants.length===3?earlierMatches[0]:null;
+  const thirdId=preliminary?(preliminary.winnerId===preliminary.leftId?preliminary.rightId:preliminary.leftId):null;
+  const thirdName=preliminary?(preliminary.winnerId===preliminary.leftId?preliminary.rightName:preliminary.leftName):null;
+  const finalMatch=current[0];
+  const runnerUpId=finalMatch&&finalMatch.winnerId===finalMatch.leftId?finalMatch.rightId:finalMatch?.leftId;
+  const runnerUpName=finalMatch&&finalMatch.winnerId===finalMatch.leftId?finalMatch.rightName:finalMatch?.leftName;
   await updateDoc(doc(db,"events",selectedEvent),{
-   status:"finished",championId:champion.id,championName:champion.name
+   status:"finished",
+   championId:champion.id,championName:champion.name,
+   ...(runnerUpId?{runnerUpId,runnerUpName}:{}),
+   ...(thirdId?{thirdPlaceId:thirdId,thirdPlaceName:thirdName}:{})
   });
   msg("🏆 Juara event: "+champion.name);
   renderMatches();
@@ -796,7 +806,7 @@ $("nextRoundBtn").onclick=async()=>{
  try{
   // Dua pertandingan terakhir sebelum final adalah semifinal.
   // Pemenang masuk final; dua yang kalah bertemu untuk perebutan juara 3.
-  if(current.length===2&&winners.length===2&&!current.some(m=>m.matchType)){
+  if(current.length===2&&winners.length===2&&!current.some(m=>m.matchType)&&!current.some(m=>m.isBye)){
    const losers=current.map(m=>({
     id:m.winnerId===m.leftId?m.rightId:m.leftId,
     name:m.winnerId===m.leftId?m.rightName:m.leftName,
